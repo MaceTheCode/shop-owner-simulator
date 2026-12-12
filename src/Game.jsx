@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import { ArrowLeft, Coins, Smartphone, Plus, Users, UserX, Package, Warehouse } from "lucide-react";
-import { ITEMS, ITEM_BY_ID, SHELF_CAPACITY, SHELF_COUNT, money, randomPrice } from "./items.js";
+import { ArrowLeft, Coins, Smartphone, Plus, Star, Package, Warehouse } from "lucide-react";
+import { ITEMS, ITEM_BY_ID, SHELF_CAPACITY, SHELF_COUNT, money, randomPrice, acceptChance } from "./items.js";
 import Customer, { randomLook } from "./Customer.jsx";
 import { PhoneModal, ShelfModal, RegisterModal } from "./Modals.jsx";
 
@@ -11,7 +11,7 @@ const PATIENCE = 45000; // ms a customer will wait in line
 const DOOR = { x: 92, y: 66 };
 const SLOT_X = [18, 50, 82];
 const slotSpot = (i) => ({ x: SLOT_X[i % 3] + (Math.random() * 8 - 4), y: 50 + Math.random() * 4 });
-const queueSpot = (k) => ({ x: 16 + Math.min(k, 4) * 14, y: 86 });
+const queueSpot = (k) => ({ x: 16 + Math.min(k, 4) * 15, y: 73 });
 
 function freshSave() {
   const unlocked = {};
@@ -29,7 +29,8 @@ function freshSave() {
     backroom,
     shelves: Array.from({ length: SHELF_COUNT }, () => ({ item: null, count: 0 })),
     served: 0,
-    lost: 0
+    lost: 0,
+    rep: 3
   };
 }
 
@@ -46,6 +47,8 @@ function loadSave() {
 
 let uid = 0;
 const rand = (a, b) => a + Math.random() * (b - a);
+const clampRep = (r) => Math.max(0, Math.min(5, Math.round(r * 100) / 100));
+
 
 function init() {
   return { ...loadSave(), customers: [], nextSpawn: performance.now() + 2000, toast: null, regMsg: null };
@@ -63,6 +66,7 @@ function tick(s, now, dt) {
   let shelves = s.shelves;
   let backroom = s.backroom;
   let lost = s.lost;
+  let repu = s.rep;
   const editShelf = (i, patch) => {
     if (shelves === s.shelves) shelves = [...s.shelves];
     shelves[i] = { ...shelves[i], ...patch };
@@ -78,8 +82,11 @@ function tick(s, now, dt) {
           if (c.basket.length === 0) {
             c = { ...c, stage: "leaving", target: DOOR, mood: "mad", bubble: { text: "Nothing here...", kind: "bad", until: now + 1800 } };
             lost++;
+            repu -= 0.1;
           } else {
-            c = { ...c, stage: "queue", queuedAt: now, target: null };
+            const ask = c.basket.reduce((t, b) => t + b.price, 0);
+            const cost = c.basket.reduce((t, b) => t + ITEM_BY_ID[b.id].cost, 0);
+            c = { ...c, stage: "queue", queuedAt: now, target: null, ask, cost, refusals: 0 };
           }
         } else {
           const want = c.wants[0];
@@ -115,6 +122,7 @@ function tick(s, now, dt) {
         if (backroom === s.backroom) backroom = { ...s.backroom };
         for (const b of c.basket) backroom[b.id] = (backroom[b.id] || 0) + 1;
         lost++;
+        repu -= 0.2;
         c = { ...c, stage: "leaving", target: DOOR, mood: "mad", basket: [], bubble: { text: "Forget it!", kind: "bad", until: now + 1800 } };
       }
     } else if (c.stage === "leaving") {
@@ -135,11 +143,11 @@ function tick(s, now, dt) {
         target: null, moving: false, mood: "happy", bubble: null, shakeUntil: 0
       });
     }
-    nextSpawn = now + rand(4500, 8500);
+    nextSpawn = now + rand(4500, 8500) * (1.6 - s.rep * 0.2); // better rep = more customers
   }
 
   const toast = s.toast && now - s.toast.at < 2200 ? s.toast : null;
-  return { ...s, customers, shelves, backroom, lost, nextSpawn, toast };
+  return { ...s, customers, shelves, backroom, lost, rep: clampRep(repu), nextSpawn, toast };
 }
 
 function reducer(s, a) {
@@ -191,27 +199,44 @@ function reducer(s, a) {
       const line = s.customers.filter((c) => c.stage === "queue").sort((x, y) => x.queuedAt - y.queuedAt);
       const c = line[0];
       if (!c) return s;
-      const total = c.basket.reduce((t, b) => t + b.price, 0);
       const typed = a.cents;
-      if (typed > total) {
-        const patch = { shakeUntil: now + 450, queuedAt: c.queuedAt - 4000, bubble: { text: "That's too much!", kind: "bad", until: now + 1600 } };
+      const ratio = typed / c.ask;
+
+      if (Math.random() > acceptChance(typed, c.ask)) {
+        const refusals = (c.refusals || 0) + 1;
+        if (refusals >= 2) {
+          // second no = they walk out, items go back to the backroom
+          const backroom = { ...s.backroom };
+          for (const b of c.basket) backroom[b.id] += 1;
+          return {
+            ...s,
+            backroom,
+            lost: s.lost + 1,
+            rep: clampRep(s.rep - 0.25),
+            regMsg: { kind: "bad", text: "They stormed out!", at: now, done: true },
+            customers: s.customers.map((x) => (x.id === c.id ? { ...x, stage: "leaving", target: DOOR, mood: "mad", basket: [], bubble: { text: "Rip-off!", kind: "bad", until: now + 1800 } } : x))
+          };
+        }
         return {
           ...s,
-          regMsg: { kind: "bad", text: "Too high! They won't pay that.", at: now },
-          customers: s.customers.map((x) => (x.id === c.id ? { ...x, ...patch } : x))
+          rep: clampRep(s.rep - 0.1),
+          regMsg: { kind: "bad", text: "No way! One more try...", at: now },
+          customers: s.customers.map((x) => (x.id === c.id ? { ...x, refusals, shakeUntil: now + 450, bubble: { text: "No way!", kind: "bad", until: now + 1600 } } : x))
         };
       }
-      const exact = typed === total;
-      const regMsg = exact
-        ? { kind: "good", text: `Perfect! +${money(total)}`, at: now, done: true }
-        : { kind: "warn", text: `Undercharged by ${money(total - typed)}. +${money(typed)}`, at: now, done: true };
-      const patch = { bubble: { text: exact ? "Thanks!" : "What a deal!", kind: "good", until: now + 1600 }, mood: "happy" };
+
+      let repDelta, bubble;
+      if (ratio <= 0.9) { repDelta = 0.15; bubble = "What a deal!"; }
+      else if (ratio <= 1.05) { repDelta = 0.05; bubble = "Thanks!"; }
+      else { repDelta = -0.05; bubble = "Fine..."; }
+      const profit = typed - c.cost;
       return {
         ...s,
         money: s.money + typed,
         served: s.served + 1,
-        regMsg,
-        customers: s.customers.map((x) => (x.id === c.id ? { ...x, ...patch, stage: "leaving", target: DOOR, basket: [] } : x))
+        rep: clampRep(s.rep + repDelta),
+        regMsg: { kind: profit >= 0 ? "good" : "warn", text: `Sold! +${money(typed)} (${profit >= 0 ? "profit" : "loss"} ${money(Math.abs(profit))})`, at: now, done: true },
+        customers: s.customers.map((x) => (x.id === c.id ? { ...x, stage: "leaving", target: DOOR, basket: [], mood: ratio > 1.05 ? "meh" : "happy", bubble: { text: bubble, kind: ratio > 1.05 ? "" : "good", until: now + 1600 } } : x))
       };
     }
 
@@ -242,9 +267,9 @@ export default function Game({ onExit }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ money: s.money, unlocked: s.unlocked, backroom: s.backroom, shelves: s.shelves, served: s.served, lost: s.lost }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ money: s.money, unlocked: s.unlocked, backroom: s.backroom, shelves: s.shelves, served: s.served, lost: s.lost, rep: s.rep }));
     } catch {}
-  }, [s.money, s.unlocked, s.backroom, s.shelves, s.served, s.lost]);
+  }, [s.money, s.unlocked, s.backroom, s.shelves, s.served, s.lost, s.rep]);
 
   const now = performance.now();
   const line = s.customers.filter((c) => c.stage === "queue").sort((a, b) => a.queuedAt - b.queuedAt);
@@ -264,9 +289,16 @@ export default function Game({ onExit }) {
       <header className="topbar">
         <button className="icon-btn" onClick={onExit} aria-label="Back to title"><ArrowLeft size={22} /></button>
         <div className="money"><Coins size={22} aria-hidden="true" /><span>{money(s.money)}</span></div>
-        <div className="stats">
-          <span><Users size={14} aria-hidden="true" /> {s.served}</span>
-          <span><UserX size={14} aria-hidden="true" /> {s.lost}</span>
+        <div className="rep" aria-label={`Reputation ${s.rep.toFixed(1)} of 5`}>
+          {[0, 1, 2, 3, 4].map((i) => {
+            const fill = Math.max(0, Math.min(1, s.rep - i));
+            return (
+              <span key={i} className="star">
+                <Star size={15} className="star-bg" />
+                <span className="star-fill" style={{ width: `${fill * 100}%` }}><Star size={15} fill="currentColor" /></span>
+              </span>
+            );
+          })}
         </div>
       </header>
 
@@ -295,7 +327,7 @@ export default function Game({ onExit }) {
         </div>
         {allEmpty && <div className="store-hint">Tap a shelf to stock it</div>}
 
-        {s.customers.map((c) => <Customer key={c.id} c={c} now={now} mood={moodOf(c)} />)}
+        {s.customers.map((c) => <Customer key={c.id} c={c} now={now} mood={moodOf(c)} asking={line[0]?.id === c.id ? c.ask : null} />)}
 
         <div className="counter">
           <button className={`register ${line.length ? "ready" : ""}`} onClick={() => setModal({ type: "register" })} aria-label="Open register">
@@ -341,6 +373,7 @@ export default function Game({ onExit }) {
       {modal?.type === "register" && (
         <RegisterModal
           customer={line[0]}
+          rep={s.rep}
           msg={s.regMsg}
           onClose={() => { setModal(null); dispatch({ type: "clearRegMsg" }); }}
           onCharge={(cents) => dispatch({ type: "charge", cents })}

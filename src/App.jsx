@@ -2,7 +2,7 @@ import { useState } from "react";
 import Game from "./Game.jsx";
 import { Play, Coins, Store } from "lucide-react";
 
-const VERSION = "v0.3";
+const VERSION = "v0.4";
 
 function Shop() {
   const stripes = [];

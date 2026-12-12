@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { X, Lock, Delete, Smartphone, Truck, PackageOpen, Trash2, ReceiptText } from "lucide-react";
-import { ITEMS, ITEM_BY_ID, BOX_SIZE, SHELF_CAPACITY, money } from "./items.js";
+import { ITEMS, ITEM_BY_ID, BOX_SIZE, SHELF_CAPACITY, money, acceptChance } from "./items.js";
 
 function Sheet({ title, icon, onClose, children, className = "" }) {
   return (
@@ -117,13 +117,12 @@ const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "back"];
 export function RegisterModal({ customer, msg, onClose, onCharge, onClearMsg }) {
   const [input, setInput] = useState("");
 
-  // after a finished sale, clear the screen for the next customer
   useEffect(() => {
     if (!msg) return;
     const t = setTimeout(() => {
       if (msg.done) setInput("");
       onClearMsg();
-    }, msg.done ? 1300 : 1600);
+    }, msg.done ? 1400 : 1500);
     return () => clearTimeout(t);
   }, [msg]);
 
@@ -139,7 +138,15 @@ export function RegisterModal({ customer, msg, onClose, onCharge, onClearMsg }) 
     });
   };
 
+  const quick = (pct) => {
+    if (!customer || msg?.done) return;
+    const cents = Math.round((customer.ask * pct) / 100 / 5) * 5; // round to 5c
+    setInput((cents / 100).toFixed(2));
+  };
+
   const cents = Math.round((parseFloat(input) || 0) * 100);
+  const profit = customer ? cents - customer.cost : 0;
+  const chance = customer && cents > 0 ? acceptChance(cents, customer.ask) : null;
 
   return (
     <Sheet title="Register" icon={<ReceiptText size={20} aria-hidden="true" />} onClose={onClose} className="register-sheet">
@@ -149,22 +156,47 @@ export function RegisterModal({ customer, msg, onClose, onCharge, onClearMsg }) 
         <>
           {customer && (
             <div className="receipt">
-              {customer.basket.map((b, i) => {
-                const it = ITEM_BY_ID[b.id];
-                return (
-                  <div className="receipt-row" key={i}>
-                    <it.Icon size={18} color={it.color} strokeWidth={2.6} />
-                    <span>{it.name}</span>
-                    <strong>{money(b.price)}</strong>
-                  </div>
-                );
-              })}
-              <div className="receipt-total"><span>TOTAL</span><strong>???</strong></div>
+              <div className="receipt-items">
+                {customer.basket.map((b, i) => {
+                  const it = ITEM_BY_ID[b.id];
+                  return <span key={i} className="receipt-chip"><it.Icon size={16} color={it.color} strokeWidth={2.6} /> {it.name}</span>;
+                })}
+              </div>
+              <div className="offer-row">
+                <span>They're offering</span>
+                <strong>{money(customer.ask)}</strong>
+              </div>
+              <div className="cost-row">
+                <span>Your cost</span>
+                <span>{money(customer.cost)}</span>
+              </div>
+              {customer.refusals > 0 && <div className="warn-row">They already said no once. Careful!</div>}
             </div>
           )}
 
           <div className={`reg-display ${msg ? msg.kind : ""}`}>
             {msg ? msg.text : <>${input || "0.00"}</>}
+          </div>
+
+          {customer && !msg && cents > 0 && (
+            <div className="reg-preview">
+              <span className={profit >= 0 ? "pos" : "neg"}>{profit >= 0 ? "Profit" : "Loss"} {money(Math.abs(profit))}</span>
+              <span className={chance === 1 ? "pos" : chance >= 0.5 ? "mid" : "neg"}>
+                {chance === 1 ? "They'll take it" : chance === 0 ? "No chance" : `${Math.round(chance * 100)}% they agree`}
+              </span>
+            </div>
+          )}
+
+          <div className="quick-row">
+            <button className="quick-btn low" onClick={() => quick(75)} disabled={!customer}>
+              <small>Lowball</small>75%
+            </button>
+            <button className="quick-btn mid" onClick={() => quick(100)} disabled={!customer}>
+              <small>Their price</small>100%
+            </button>
+            <button className="quick-btn high" onClick={() => quick(125)} disabled={!customer}>
+              <small>Highball</small>125%
+            </button>
           </div>
 
           <div className="keypad">
@@ -174,7 +206,7 @@ export function RegisterModal({ customer, msg, onClose, onCharge, onClearMsg }) 
               </button>
             ))}
           </div>
-          <button className="charge-btn" disabled={!customer || !input || !!msg?.done} onClick={() => onCharge(cents)}>
+          <button className="charge-btn" disabled={!customer || !input || cents <= 0 || !!msg?.done} onClick={() => onCharge(cents)}>
             Charge {input ? money(cents) : ""}
           </button>
         </>

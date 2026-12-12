@@ -1,4 +1,4 @@
-import { ITEM_BY_ID } from "./items.js";
+import { ITEM_BY_ID, money } from "./items.js";
 
 const SKINS = ["#ffe0bd", "#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffd7c2"];
 const HAIRS = ["#2b1a12", "#5a3825", "#a0522d", "#e8c46a", "#1c1c1c", "#c0392b", "#8e8e8e", "#6b4bd6"];
@@ -105,9 +105,9 @@ export function Person({ look, mood = "happy", walking = false }) {
   );
 }
 
-export default function Customer({ c, now, mood }) {
+export default function Customer({ c, now, mood, asking }) {
   const walking = c.moving;
-  const bubble = c.bubble && now < c.bubble.until ? c.bubble : null;
+  const bubble = c.bubble && now < c.bubble.until ? c.bubble : asking ? { text: `I'll pay ${money(asking)}`, kind: "ask" } : null;
   const BubbleIcon = bubble?.item ? ITEM_BY_ID[bubble.item].Icon : null;
 
   return (

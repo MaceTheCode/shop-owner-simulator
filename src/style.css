@@ -392,6 +392,12 @@ h1 { font-family: "Lilita One", system-ui, sans-serif; font-weight: 400; line-he
   background: #fffdf5; color: #2b1a4a; border-radius: 10px; padding: 10px 14px;
   font-family: ui-monospace, Menlo, monospace; box-shadow: 0 4px 0 #d9d2bd;
 }
+.receipt-items { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 8px; border-bottom: 1px dashed #d9d2bd; }
+.receipt-chip { display: flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 99px; background: #f1ead6; font-size: 13px; font-weight: 700; }
+.offer-row { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; font-weight: 800; font-size: 15px; }
+.offer-row strong { font-size: 22px; color: #166534; }
+.cost-row { display: flex; justify-content: space-between; font-size: 13px; color: #7a7262; font-weight: 700; }
+.warn-row { margin-top: 6px; color: #c0262c; font-weight: 800; font-size: 13px; }
 .receipt-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 15px; border-bottom: 1px dashed #d9d2bd; }
 .receipt-row span { flex: 1; font-weight: 700; }
 .receipt-total { display: flex; justify-content: space-between; padding-top: 8px; font-weight: 900; font-size: 16px; }
@@ -418,3 +424,26 @@ h1 { font-family: "Lilita One", system-ui, sans-serif; font-weight: 400; line-he
 }
 .charge-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #15803d; }
 .charge-btn:disabled { background: #5a4a80; color: #a99bd0; box-shadow: none; }
+
+.reg-preview { display: flex; justify-content: space-between; margin: -4px 4px 10px; font-weight: 900; font-size: 14px; }
+.reg-preview .pos { color: #4ade80; }
+.reg-preview .mid { color: #ffc83d; }
+.reg-preview .neg { color: #ff7a7f; }
+.quick-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.quick-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 0;
+  border: none; border-radius: 12px; font-family: "Lilita One", sans-serif; font-size: 22px; cursor: pointer;
+}
+.quick-btn small { font-family: "Nunito Variable", sans-serif; font-weight: 800; font-size: 11px; opacity: .85; }
+.quick-btn.low { background: #7fd6ff; color: #0b3a52; box-shadow: 0 4px 0 #3a9cc4; }
+.quick-btn.mid { background: #e9e2ff; color: #2b1a4a; box-shadow: 0 4px 0 #a89ad6; }
+.quick-btn.high { background: #ff9a6b; color: #4a1a06; box-shadow: 0 4px 0 #c45a2a; }
+.quick-btn:active { transform: translateY(3px); box-shadow: none; }
+.quick-btn:disabled { opacity: .4; }
+.key { height: 52px; }
+.bubble.ask { background: #fff7d6; color: #6b4a00; font-size: 12px; }
+.bubble.ask::after { border-top-color: #fff7d6; }
+.rep { display: flex; gap: 1px; }
+.star { position: relative; width: 15px; height: 15px; color: #ffc83d; }
+.star .star-bg { position: absolute; inset: 0; color: #5a4a80; }
+.star-fill { position: absolute; inset: 0; overflow: hidden; }

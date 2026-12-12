@@ -27,3 +27,10 @@ export function randomPrice(item) {
   const steps = Math.round((item.max - item.min) / 25);
   return item.min + 25 * Math.floor(Math.random() * (steps + 1));
 }
+
+// how likely a customer accepts your price, based on how far above their ask it is
+export function acceptChance(typed, ask) {
+  const r = typed / ask;
+  if (r <= 1) return 1;
+  return Math.max(0, 1 - (r - 1) * 2); // 125% = 50%, 150%+ = never
+}
