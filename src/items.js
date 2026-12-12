@@ -1,17 +1,29 @@
 import { Apple, Milk, Croissant, Candy, Coffee, Cookie, Pizza, IceCreamCone } from "lucide-react";
 
-// cost = what you pay the supplier per unit, price = default sell price, unlock = cost to start selling it
+// All money is in cents.
+// cost = what one unit costs you from the supplier
+// min/max = the range customers will pay (they pick a random price in it, in 25c steps)
+// unlock = one-time cost to add it to your phone's catalog
 export const ITEMS = [
-  { id: "apple", name: "Apple", Icon: Apple, color: "#ff5a5f", cost: 1, price: 2, unlock: 0 },
-  { id: "milk", name: "Milk", Icon: Milk, color: "#7fd6ff", cost: 2, price: 4, unlock: 0 },
-  { id: "croissant", name: "Croissant", Icon: Croissant, color: "#ffb21a", cost: 3, price: 5, unlock: 0 },
-  { id: "candy", name: "Candy", Icon: Candy, color: "#ff7ad9", cost: 1, price: 3, unlock: 50 },
-  { id: "coffee", name: "Coffee", Icon: Coffee, color: "#b07a4f", cost: 4, price: 7, unlock: 150 },
-  { id: "cookie", name: "Cookie", Icon: Cookie, color: "#e0a060", cost: 2, price: 4, unlock: 300 },
-  { id: "pizza", name: "Pizza", Icon: Pizza, color: "#ff8a3d", cost: 6, price: 11, unlock: 600 },
-  { id: "icecream", name: "Ice Cream", Icon: IceCreamCone, color: "#ffd1e8", cost: 5, price: 9, unlock: 1000 }
+  { id: "apple", name: "Apple", Icon: Apple, color: "#ff5a5f", cost: 100, min: 150, max: 250, unlock: 0 },
+  { id: "milk", name: "Milk", Icon: Milk, color: "#5bc0f0", cost: 200, min: 300, max: 450, unlock: 0 },
+  { id: "croissant", name: "Croissant", Icon: Croissant, color: "#ffb21a", cost: 250, min: 350, max: 500, unlock: 0 },
+  { id: "candy", name: "Candy", Icon: Candy, color: "#ff7ad9", cost: 75, min: 125, max: 225, unlock: 5000 },
+  { id: "coffee", name: "Coffee", Icon: Coffee, color: "#b07a4f", cost: 300, min: 450, max: 650, unlock: 15000 },
+  { id: "cookie", name: "Cookie", Icon: Cookie, color: "#d08a45", cost: 150, min: 225, max: 350, unlock: 30000 },
+  { id: "pizza", name: "Pizza", Icon: Pizza, color: "#ff8a3d", cost: 500, min: 700, max: 1000, unlock: 60000 },
+  { id: "icecream", name: "Ice Cream", Icon: IceCreamCone, color: "#f28ab8", cost: 400, min: 550, max: 800, unlock: 100000 }
 ];
 
 export const ITEM_BY_ID = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 
-export const RESTOCK_AMOUNT = 5;
+export const BOX_SIZE = 5;
+export const SHELF_CAPACITY = 6;
+export const SHELF_COUNT = 6;
+
+export const money = (cents) => `$${(cents / 100).toFixed(2)}`;
+
+export function randomPrice(item) {
+  const steps = Math.round((item.max - item.min) / 25);
+  return item.min + 25 * Math.floor(Math.random() * (steps + 1));
+}

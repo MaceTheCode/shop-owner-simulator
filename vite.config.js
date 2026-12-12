@@ -12,9 +12,9 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate", // new versions reach installed phones on their next open
       manifest: {
-        name: "Shop Owner Simulator",
-        short_name: "Shop Owner",
-        description: "Start a tiny store and turn it into a massive business.",
+        name: "Bargain Market",
+        short_name: "Bargain Market",
+        description: "Stock shelves, ring up customers, and grow your store.",
         start_url: base,
         scope: base,
         display: "standalone",

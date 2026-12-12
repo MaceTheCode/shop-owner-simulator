@@ -2,7 +2,7 @@ import { useState } from "react";
 import Game from "./Game.jsx";
 import { Play, Coins, Store } from "lucide-react";
 
-const VERSION = "v0.2";
+const VERSION = "v0.3";
 
 function Shop() {
   const stripes = [];
@@ -20,7 +20,7 @@ function Shop() {
     <svg className="shop" viewBox="10 14 80 74" aria-hidden="true">
       <rect x="22" y="40" width="56" height="40" rx="2" fill="#fff4e0" />
       <rect x="30" y="20" width="40" height="12" rx="2.5" fill="#ffc83d" />
-      <text x="50" y="28.6" textAnchor="middle" className="sign-text">OPEN</text>
+      <text x="50" y="28.6" textAnchor="middle" className="sign-text">DEALS</text>
       {stripes}
       <rect x="27" y="56" width="12" height="12" rx="1.2" fill="#7fd6ff" />
       <rect x="61" y="56" width="12" height="12" rx="1.2" fill="#7fd6ff" />
@@ -54,10 +54,10 @@ export default function App() {
 
       <header className="title">
         <h1>
-          <span className="t1">Shop Owner</span>
-          <span className="t2">Simulator</span>
+          <span className="t1">Bargain</span>
+          <span className="t2">Market</span>
         </h1>
-        <p className="tagline">From tiny stand to mega store</p>
+        <p className="tagline">Stock it. Ring it up. Get rich.</p>
       </header>
 
       <div className="stage">

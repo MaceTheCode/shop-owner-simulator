@@ -1,4 +1,4 @@
-# Shop Owner Simulator
+# Bargain Market
 
 Start a tiny store and turn it into a massive business.
 
