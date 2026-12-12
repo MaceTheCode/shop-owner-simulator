@@ -1,7 +1,8 @@
 import { useState } from "react";
+import Game from "./Game.jsx";
 import { Play, Coins, Store } from "lucide-react";
 
-const VERSION = "v0.1";
+const VERSION = "v0.2";
 
 function Shop() {
   const stripes = [];
@@ -33,13 +34,9 @@ function Shop() {
 }
 
 export default function App() {
-  const [toast, setToast] = useState(false);
-
-  const play = () => {
-    setToast(true);
-    clearTimeout(window.__toastTimer);
-    window.__toastTimer = setTimeout(() => setToast(false), 2200);
-  };
+  const [playing, setPlaying] = useState(false);
+  const play = () => setPlaying(true);
+  if (playing) return <Game onExit={() => setPlaying(false)} />;
 
   return (
     <main className="screen">
@@ -75,8 +72,6 @@ export default function App() {
       <footer className="foot">
         <Store size={14} aria-hidden="true" /> {VERSION}
       </footer>
-
-      <div className={`toast ${toast ? "show" : ""}`} role="status">Coming soon!</div>
     </main>
   );
 }
