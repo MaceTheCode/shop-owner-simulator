@@ -1,14 +1,15 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import { ArrowLeft, Coins, Smartphone, Plus, Star, Package, Warehouse } from "lucide-react";
-import { ITEMS, ITEM_BY_ID, SHELF_CAPACITY, SHELF_COUNT, money, randomPrice, acceptChance } from "./items.js";
-import Customer, { randomLook } from "./Customer.jsx";
-import { PhoneModal, ShelfModal, RegisterModal } from "./Modals.jsx";
+import { ArrowLeft, Coins, Smartphone, Plus, Star, Package, Warehouse, BookOpen } from "lucide-react";
+import { ITEMS, ITEM_BY_ID, SHELF_CAPACITY, SHELF_COUNT, money, randomPrice, acceptChance } from "./items.jsx";
+import Customer from "./Customer.jsx";
+import { CHARACTERS, CHAR_BY_ID, pickCharacter } from "./characters.jsx";
+import { PhoneModal, ShelfModal, RegisterModal, IndexModal } from "./Modals.jsx";
 
 const SAVE_KEY = "bm-save-v1";
 const MAX_IN_STORE = 5;
 const SPEED = 22; // % of scene per second
 const PATIENCE = 45000; // ms a customer will wait in line
-const DOOR = { x: 92, y: 66 };
+const DOOR = { x: 112, y: 62 }; // just off the right edge of the screen
 const SLOT_X = [18, 50, 82];
 const slotSpot = (i) => ({ x: SLOT_X[i % 3] + (Math.random() * 8 - 4), y: 50 + Math.random() * 4 });
 const queueSpot = (k) => ({ x: 16 + Math.min(k, 4) * 15, y: 73 });
@@ -30,7 +31,8 @@ function freshSave() {
     shelves: Array.from({ length: SHELF_COUNT }, () => ({ item: null, count: 0 })),
     served: 0,
     lost: 0,
-    rep: 3
+    rep: 3,
+    met: []
   };
 }
 
@@ -86,7 +88,9 @@ function tick(s, now, dt) {
           } else {
             const ask = c.basket.reduce((t, b) => t + b.price, 0);
             const cost = c.basket.reduce((t, b) => t + ITEM_BY_ID[b.id].cost, 0);
-            c = { ...c, stage: "queue", queuedAt: now, target: null, ask, cost, refusals: 0 };
+            const askMin = c.basket.reduce((t, b) => t + ITEM_BY_ID[b.id].min, 0);
+            const askMax = c.basket.reduce((t, b) => t + ITEM_BY_ID[b.id].max, 0);
+            c = { ...c, stage: "queue", queuedAt: now, target: null, ask, cost, askMin, askMax, refusals: 0 };
           }
         } else {
           const want = c.wants[0];
@@ -107,7 +111,7 @@ function tick(s, now, dt) {
             const sh = shelves[c.slot];
             if (sh.item === want && sh.count > 0) {
               editShelf(c.slot, { count: sh.count - 1 });
-              c = { ...c, basket: [...c.basket, { id: want, price: randomPrice(ITEM_BY_ID[want]) }] };
+              c = { ...c, basket: [...c.basket, { id: want, price: randomPrice(ITEM_BY_ID[want], CHAR_BY_ID[c.charId].bias) }] };
             } else {
               c = { ...c, bubble: { item: want, text: "?", kind: "missing", until: now + 1500 } };
             }
@@ -138,15 +142,17 @@ function tick(s, now, dt) {
       const pool = ITEMS.filter((it) => s.unlocked[it.id]).map((it) => it.id);
       const n = 1 + Math.floor(Math.random() * 3);
       const wants = Array.from({ length: n }, () => pool[Math.floor(Math.random() * pool.length)]);
+      let ch = pickCharacter();
+      for (let tries = 0; tries < 5 && customers.some((x) => x.charId === ch.id); tries++) ch = pickCharacter();
       customers.push({
-        id: ++uid, look: randomLook(), x: DOOR.x, y: DOOR.y, stage: "shopping", wants, basket: [],
+        id: ++uid, charId: ch.id, x: DOOR.x, y: DOOR.y, stage: "shopping", wants, basket: [],
         target: null, moving: false, mood: "happy", bubble: null, shakeUntil: 0
       });
     }
     nextSpawn = now + rand(4500, 8500) * (1.6 - s.rep * 0.2); // better rep = more customers
   }
 
-  const toast = s.toast && now - s.toast.at < 2200 ? s.toast : null;
+  const toast = s.toast && now - s.toast.at < (s.toast.big ? 3200 : 2200) ? s.toast : null;
   return { ...s, customers, shelves, backroom, lost, rep: clampRep(repu), nextSpawn, toast };
 }
 
@@ -230,13 +236,31 @@ function reducer(s, a) {
       else if (ratio <= 1.05) { repDelta = 0.05; bubble = "Thanks!"; }
       else { repDelta = -0.05; bubble = "Fine..."; }
       const profit = typed - c.cost;
+      const isNew = !s.met.includes(c.charId);
       return {
         ...s,
+        met: isNew ? [...s.met, c.charId] : s.met,
+        toast: isNew ? { text: `New regular unlocked: ${CHAR_BY_ID[c.charId].name}!`, at: now, big: true } : s.toast,
         money: s.money + typed,
         served: s.served + 1,
         rep: clampRep(s.rep + repDelta),
         regMsg: { kind: profit >= 0 ? "good" : "warn", text: `Sold! +${money(typed)} (${profit >= 0 ? "profit" : "loss"} ${money(Math.abs(profit))})`, at: now, done: true },
         customers: s.customers.map((x) => (x.id === c.id ? { ...x, stage: "leaving", target: DOOR, basket: [], mood: ratio > 1.05 ? "meh" : "happy", bubble: { text: bubble, kind: ratio > 1.05 ? "" : "good", until: now + 1600 } } : x))
+      };
+    }
+
+    case "decline": {
+      const line = s.customers.filter((c) => c.stage === "queue").sort((x, y) => x.queuedAt - y.queuedAt);
+      const c = line[0];
+      if (!c) return s;
+      const backroom = { ...s.backroom };
+      for (const b of c.basket) backroom[b.id] += 1;
+      return {
+        ...s,
+        backroom,
+        rep: clampRep(s.rep - 0.05),
+        regMsg: { kind: "warn", text: "Offer declined. Items back in stock.", at: now, done: true },
+        customers: s.customers.map((x) => (x.id === c.id ? { ...x, stage: "leaving", target: DOOR, basket: [], mood: "meh", bubble: { text: "Hmph, fine.", kind: "", until: now + 1600 } } : x))
       };
     }
 
@@ -267,9 +291,9 @@ export default function Game({ onExit }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ money: s.money, unlocked: s.unlocked, backroom: s.backroom, shelves: s.shelves, served: s.served, lost: s.lost, rep: s.rep }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ money: s.money, unlocked: s.unlocked, backroom: s.backroom, shelves: s.shelves, served: s.served, lost: s.lost, rep: s.rep, met: s.met }));
     } catch {}
-  }, [s.money, s.unlocked, s.backroom, s.shelves, s.served, s.lost, s.rep]);
+  }, [s.money, s.unlocked, s.backroom, s.shelves, s.served, s.lost, s.rep, s.met]);
 
   const now = performance.now();
   const line = s.customers.filter((c) => c.stage === "queue").sort((a, b) => a.queuedAt - b.queuedAt);
@@ -289,6 +313,10 @@ export default function Game({ onExit }) {
       <header className="topbar">
         <button className="icon-btn" onClick={onExit} aria-label="Back to title"><ArrowLeft size={22} /></button>
         <div className="money"><Coins size={22} aria-hidden="true" /><span>{money(s.money)}</span></div>
+        <button className="icon-btn index-btn" onClick={() => setModal({ type: "index" })} aria-label="Customer index">
+          <BookOpen size={20} />
+          <span className="index-count">{s.met.length}/{CHARACTERS.length}</span>
+        </button>
         <div className="rep" aria-label={`Reputation ${s.rep.toFixed(1)} of 5`}>
           {[0, 1, 2, 3, 4].map((i) => {
             const fill = Math.max(0, Math.min(1, s.rep - i));
@@ -305,7 +333,6 @@ export default function Game({ onExit }) {
       <section className="store">
         <div className="wall" />
         <div className="floor" />
-        <div className="door" aria-hidden="true"><span>OPEN</span></div>
 
         <div className={`shelf-grid ${allEmpty ? "hint" : ""}`}>
           {s.shelves.map((sh, i) => {
@@ -342,7 +369,7 @@ export default function Game({ onExit }) {
           </button>
         </div>
 
-        {s.toast && <div className="game-toast" role="status">{s.toast.text}</div>}
+        {s.toast && <div className={`game-toast ${s.toast.big ? "big" : ""}`} role="status">{s.toast.text}</div>}
       </section>
 
       <section className="backroom">
@@ -370,6 +397,7 @@ export default function Game({ onExit }) {
           onClear={() => dispatch({ type: "clearShelf", slot: modal.slot })}
         />
       )}
+      {modal?.type === "index" && <IndexModal met={s.met} onClose={() => setModal(null)} />}
       {modal?.type === "register" && (
         <RegisterModal
           customer={line[0]}
@@ -377,6 +405,7 @@ export default function Game({ onExit }) {
           msg={s.regMsg}
           onClose={() => { setModal(null); dispatch({ type: "clearRegMsg" }); }}
           onCharge={(cents) => dispatch({ type: "charge", cents })}
+          onDecline={() => dispatch({ type: "decline" })}
           onClearMsg={() => dispatch({ type: "clearRegMsg" })}
         />
       )}

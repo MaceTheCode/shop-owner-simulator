@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { X, Lock, Delete, Smartphone, Truck, PackageOpen, Trash2, ReceiptText } from "lucide-react";
-import { ITEMS, ITEM_BY_ID, BOX_SIZE, SHELF_CAPACITY, money, acceptChance } from "./items.js";
+import { X, Lock, Delete, Truck, PackageOpen, Trash2, ReceiptText, BookOpen, Ban } from "lucide-react";
+import { ITEMS, ITEM_BY_ID, BOX_SIZE, SHELF_CAPACITY, money, acceptChance } from "./items.jsx";
+import { CHARACTERS, CHAR_BY_ID, RARITY_COLOR, Person } from "./characters.jsx";
 
 function Sheet({ title, icon, onClose, children, className = "" }) {
   return (
@@ -114,7 +115,7 @@ export function ShelfModal({ s, slot, onClose, onStock, onClear }) {
 /* ---------- Register keypad ---------- */
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "back"];
 
-export function RegisterModal({ customer, msg, onClose, onCharge, onClearMsg }) {
+export function RegisterModal({ customer, msg, onClose, onCharge, onDecline, onClearMsg }) {
   const [input, setInput] = useState("");
 
   useEffect(() => {
@@ -162,9 +163,17 @@ export function RegisterModal({ customer, msg, onClose, onCharge, onClearMsg }) 
                   return <span key={i} className="receipt-chip"><it.Icon size={16} color={it.color} strokeWidth={2.6} /> {it.name}</span>;
                 })}
               </div>
+              <div className="offer-who">
+                <Person look={CHAR_BY_ID[customer.charId].look} className="mini" />
+                <span>{CHAR_BY_ID[customer.charId].name}</span>
+              </div>
               <div className="offer-row">
                 <span>They're offering</span>
                 <strong>{money(customer.ask)}</strong>
+              </div>
+              <div className="range-row">
+                <span>Possible range</span>
+                <span>{money(customer.askMin)} to {money(customer.askMax)}</span>
               </div>
               <div className="cost-row">
                 <span>Your cost</span>
@@ -206,11 +215,41 @@ export function RegisterModal({ customer, msg, onClose, onCharge, onClearMsg }) 
               </button>
             ))}
           </div>
-          <button className="charge-btn" disabled={!customer || !input || cents <= 0 || !!msg?.done} onClick={() => onCharge(cents)}>
-            Charge {input ? money(cents) : ""}
-          </button>
+          <div className="reg-actions">
+            <button className="decline-btn" disabled={!customer || !!msg?.done} onClick={onDecline}>
+              <Ban size={20} aria-hidden="true" /> Decline
+            </button>
+            <button className="charge-btn" disabled={!customer || !input || cents <= 0 || !!msg?.done} onClick={() => onCharge(cents)}>
+              Charge {input ? money(cents) : ""}
+            </button>
+          </div>
         </>
       )}
+    </Sheet>
+  );
+}
+
+/* ---------- Customer index ---------- */
+export function IndexModal({ met, onClose }) {
+  return (
+    <Sheet title={`Customer Index ${met.length}/${CHARACTERS.length}`} icon={<BookOpen size={20} aria-hidden="true" />} onClose={onClose}>
+      <p className="sheet-note">Make a deal with a customer to add them to your index.</p>
+      <div className="index-grid">
+        {CHARACTERS.map((ch) => {
+          const found = met.includes(ch.id);
+          return (
+            <div key={ch.id} className={`index-card ${found ? "" : "locked"}`} style={{ borderColor: found ? RARITY_COLOR[ch.rarity] : undefined }}>
+              <div className="index-portrait">
+                <Person look={ch.look} className={found ? "" : "silhouette"} />
+                {!found && <Lock size={18} className="index-lock" />}
+              </div>
+              <strong>{found ? ch.name : "???"}</strong>
+              <span className="rarity" style={{ color: RARITY_COLOR[ch.rarity] }}>{ch.rarity}</span>
+              <small>{found ? ch.bio : "Not met yet"}</small>
+            </div>
+          );
+        })}
+      </div>
     </Sheet>
   );
 }
